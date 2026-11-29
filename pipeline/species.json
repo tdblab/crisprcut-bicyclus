@@ -1,0 +1,24 @@
+{
+  "species": "Bicyclus anynana",
+  "common": "squinting bush brown",
+  "assembly": "ilBicAnyn1.1 (GCF_947172395.1)",
+  "annotation": "NCBI RefSeq, iBany1.1",
+  "genepath": "",
+  "offstep": false,
+  "offbits": 18,
+  "ot_search": "complete to 4 mismatches, NGG and NAG PAMs, both strands, whole assembly (457.2 Mb)",
+  "fly": true,
+  "idword": "LOC number",
+  "namerule": "",
+  "genome_mb": 457,
+  "examples": [
+    "Optix",
+    "wg",
+    "Dll",
+    "hh",
+    "Antp",
+    "dsx"
+  ],
+  "hint_bar": "Gene, LOC number, fly symbol, or sequence",
+  "hint_hero": "Try optix, wnt1, LOC112048811, or paste a sequence"
+}
