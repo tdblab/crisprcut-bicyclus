@@ -17,15 +17,25 @@ def rc(s):
 
 
 # --- random genome with a few planted near-matches -------------------------
+# Two real chromosomes plus enough small scaffolds to push the sequence count
+# past 256, which is what a single-byte chromosome field could hold. Some
+# assemblies have thousands, so the scan must handle them.
 chroms = {}
 for ci, nm in enumerate(["chrA", "chrB"]):
     L = 60000 if ci == 0 else 25000
     chroms[nm] = [random.choice("ACGT") for _ in range(L)]
+for i in range(400):
+    chroms["scaf%04d" % i] = [random.choice("ACGT") for _ in range(900)]
 # sprinkle some N
 for i in range(0, 300):
     chroms["chrA"][random.randrange(50000)] = "N"
 
 names = list(chroms)
+# A deliberate near match far down the sequence list. If the chromosome field
+# in a hit record were a single byte, this scaffold's index would wrap around
+# and the hit would be reported against the wrong sequence.
+PLANT_SCAF = "scaf0399"
+PLANT_AT = 300
 
 # pick queries from real NGG sites in chrA so on-targets exist
 def sites(seq):
@@ -59,6 +69,11 @@ for qi in range(8):
         blk = rc(mut + pam)
         chroms["chrB"][pos:pos + 23] = list(blk)
 
+# One more planted near match, this time on a high-numbered scaffold.
+_pl = list(queries[0][0])
+_pl[7] = random.choice([c for c in "ACGT" if c != _pl[7]])
+chroms[PLANT_SCAF][PLANT_AT:PLANT_AT + 23] = list("".join(_pl) + "TGG")
+
 fa = os.path.join(TMP, "g.fa")
 with open(fa, "w") as fh:
     for nm in names:
@@ -73,7 +88,8 @@ with open(qf, "w") as fh:
         fh.write(f"{sp}\t{ci}\t{ps}\t{st}\n")
 
 MAXMM = 3
-subprocess.run(["/home/claude/scripts/otscan", fa, qf,
+PLANT_CI = names.index(PLANT_SCAF)
+subprocess.run(["/home/claude/scripts/otscan5", fa, qf,
                 os.path.join(TMP, "c.bin"), os.path.join(TMP, "h.bin"),
                 str(MAXMM), "2"], check=True, cwd=TMP,
                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -124,7 +140,40 @@ for i in range(nq):
         if bad <= 6:
             print(f"MISMATCH q{i} {queries[i][0]} got={got[i]} exp={exp[i]}")
 print(f"queries={nq}  mismatched={bad}")
+
+# --- check the hit records themselves, including which sequence they name ---
+hraw = open(os.path.join(TMP, "h.bin"), "rb").read()
+hnq, hnslot, hmaxhit, _ = struct.unpack_from("<4i", hraw, 0)
+# one byte per query holds how many hits were kept for it
+nh = hraw[16:16 + hnq]
+hoff = 16 + hnq
+badrec = 0
+planted_seen = 0
+for qi in range(hnq):
+    for j in range(int(nh[qi])):
+        off = hoff + (qi * hmaxhit + j) * 12
+        pos, ch, st, mm, sd, pam = struct.unpack_from("<iHBBBB", hraw, off)
+        if ch >= len(names):
+            badrec += 1
+            continue
+        seq = "".join(chroms[names[ch]])
+        if st == 0:
+            proto, p3 = seq[pos - 1:pos + 19], seq[pos + 19:pos + 22]
+        else:
+            proto, p3 = rc(seq[pos - 1:pos + 19]), rc(seq[pos - 4:pos - 1])
+        obs = sum(1 for a, b in zip(queries[qi][0], proto) if a != b)
+        ok = (obs == mm and p3[1:] == ("GG" if pam == 0 else "AG"))
+        if not ok:
+            badrec += 1
+            if badrec <= 4:
+                print(f"BADREC q{qi} seq={names[ch]} pos={pos} st={st} "
+                      f"mm={mm} obs={obs} pam3={p3}")
+        if ch == PLANT_CI:
+            planted_seen += 1
+print(f"hit records checked, bad={badrec}, hits on {PLANT_SCAF} "
+      f"(sequence {PLANT_CI})={planted_seen}")
 tot_exp = sum(sum(v) for v in exp.values())
 print(f"total expected hits={tot_exp}")
-print("PASS" if bad == 0 and tot_exp > 0 else "FAIL")
-sys.exit(0 if bad == 0 and tot_exp > 0 else 1)
+good = bad == 0 and tot_exp > 0 and badrec == 0 and planted_seen > 0
+print("PASS" if good else "FAIL")
+sys.exit(0 if good else 1)

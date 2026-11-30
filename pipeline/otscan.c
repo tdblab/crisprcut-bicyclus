@@ -41,12 +41,12 @@ typedef struct { uint64_t key; uint32_t qid; } Entry;
 
 typedef struct {
     int32_t pos;      /* 1-based genomic start of protospacer */
-    uint8_t chrom;
+    uint16_t chrom;   /* index into the FASTA order, so scaffolds are fine */
     uint8_t strand;   /* 0 = +, 1 = - */
     uint8_t mm;
     uint8_t seedmm;
     uint8_t pam;      /* 0 = NGG, 1 = NAG */
-    uint8_t pad[3];
+    uint8_t pad[2];
 } Hit;
 
 static inline int popc64(uint64_t x) { return __builtin_popcountll(x); }
@@ -60,7 +60,7 @@ static inline int hitkey(int mm, int pam, int sd) {
 
 /* Keep the best MAXHIT hits per query. Appending the first ones encountered
    would let a run of weak NAG sites crowd out the NGG sites that matter. */
-static inline void keep_hit(Hit *base, uint8_t *n, int32_t pos, uint8_t ci,
+static inline void keep_hit(Hit *base, uint8_t *n, int32_t pos, uint16_t ci,
                             uint8_t strand, int mm, int sd, int pam) {
     int k = hitkey(mm, pam, sd);
     int slot = -1;
@@ -153,7 +153,8 @@ int main(int argc, char **argv) {
     if (!qf) { perror(argv[2]); return 1; }
     int64_t qcap = 1 << 20, nq = 0;
     uint64_t *qkey = malloc(qcap * sizeof(uint64_t));
-    uint8_t *qchrom = malloc(qcap), *qstrand = malloc(qcap);
+    uint16_t *qchrom = malloc(qcap * sizeof(uint16_t));
+    uint8_t *qstrand = malloc(qcap);
     int32_t *qpos = malloc(qcap * sizeof(int32_t));
     char buf[512];
     while (fgets(buf, sizeof buf, qf)) {
@@ -170,10 +171,11 @@ int main(int argc, char **argv) {
         if (nq == qcap) {
             qcap *= 2;
             qkey = realloc(qkey, qcap * sizeof(uint64_t));
-            qchrom = realloc(qchrom, qcap); qstrand = realloc(qstrand, qcap);
+            qchrom = realloc(qchrom, qcap * sizeof(uint16_t));
+            qstrand = realloc(qstrand, qcap);
             qpos = realloc(qpos, qcap * sizeof(int32_t));
         }
-        qkey[nq] = k; qchrom[nq] = (uint8_t)ci; qpos[nq] = (int32_t)ps;
+        qkey[nq] = k; qchrom[nq] = (uint16_t)ci; qpos[nq] = (int32_t)ps;
         qstrand[nq] = (uint8_t)st;
         nq++;
     }
@@ -275,10 +277,10 @@ int main(int argc, char **argv) {
                                     if (dup) continue;
                                     uint32_t q = ent[z].qid;
                                     if (mm == 0 && pam == 0 && qstrand[q] == 0 &&
-                                        qchrom[q] == (uint8_t)ci && qpos[q] == gpos) continue;
+                                        qchrom[q] == (uint16_t)ci && qpos[q] == gpos) continue;
                                     myc[(size_t)q * nmmslot + pam * (MAXMM + 1) + mm]++;
                                     keep_hit(&myh[(size_t)q * MAXHIT], &mynh[q],
-                                             gpos, (uint8_t)ci, 0, mm,
+                                             gpos, (uint16_t)ci, 0, mm,
                                              seedmmcount(x), pam);
                                 }
                             }
@@ -315,10 +317,10 @@ int main(int argc, char **argv) {
                                     if (dup) continue;
                                     uint32_t q = ent[z].qid;
                                     if (mm == 0 && pam == 0 && qstrand[q] == 1 &&
-                                        qchrom[q] == (uint8_t)ci && qpos[q] == gpos) continue;
+                                        qchrom[q] == (uint16_t)ci && qpos[q] == gpos) continue;
                                     myc[(size_t)q * nmmslot + pam * (MAXMM + 1) + mm]++;
                                     keep_hit(&myh[(size_t)q * MAXHIT], &mynh[q],
-                                             gpos, (uint8_t)ci, 1, mm,
+                                             gpos, (uint16_t)ci, 1, mm,
                                              seedmmcount(x), pam);
                                 }
                             }

@@ -108,7 +108,7 @@ for line in fin:
     tops = []
     for j in range(k):
         off = hoff + (n * maxhit + j) * HITSZ
-        pos, ch, st, mm, sd, pam = struct.unpack_from("<iBBBBB", hraw, off)
+        pos, ch, st, mm, sd, pam = struct.unpack_from("<iHBBBB", hraw, off)
         tops.append((mm, sd, pam, cname.get(ch, str(ch)), pos, "+" if st == 0 else "-"))
 
     spec = specificity(ngg, nag)

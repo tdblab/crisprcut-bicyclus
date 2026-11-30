@@ -21,12 +21,12 @@
   "nag": 0.1
  },
  "examples": [
-  "Optix",
   "wg",
-  "Dll",
+  "dpp",
   "hh",
-  "Antp",
-  "dsx"
+  "Dll",
+  "Optix",
+  "inv"
  ],
  "hint_bar": "Gene, LOC number, fly symbol, or sequence",
  "hint_hero": "Try optix, wnt1, LOC112048811, or paste a sequence",
